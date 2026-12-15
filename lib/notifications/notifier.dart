@@ -2,13 +2,13 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../data/sync_key.dart';
 import '../data/task_repository.dart';
 import '../firebase_options.dart';
 import '../models/task.dart';
@@ -138,24 +138,18 @@ Future<void> markDoneFromNotification(NotificationResponse response) async {
         options: DefaultFirebaseOptions.currentPlatform,
       );
     }
-    final auth = FirebaseAuth.instance;
-    final user =
-        auth.currentUser ??
-        await auth.authStateChanges().first.timeout(
-          const Duration(seconds: 10),
-          onTimeout: () => null,
-        );
-    if (user == null) return;
+    final key = await SyncKey.load();
+    if (key == null) return;
     final doc = await FirebaseFirestore.instance
         .collection('users')
-        .doc(user.uid)
+        .doc(key)
         .collection('tasks')
         .doc(taskId)
         .get();
     final data = doc.data();
     if (data == null) return;
     final task = Task.fromMap(doc.id, data);
-    if (!task.done) await TaskRepository(user.uid).setDone(task, true);
+    if (!task.done) await TaskRepository(key).setDone(task, true);
   } catch (e) {
     debugPrint('Could not mark task done from notification: $e');
   }

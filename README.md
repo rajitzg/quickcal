@@ -21,9 +21,10 @@ You'll need [Flutter](https://docs.flutter.dev/get-started/install/macos), Xcode
 
 ### 1. Create the Firebase project
 1. Go to <https://console.firebase.google.com>, then **Add project**. Google Analytics isn't needed.
-2. Open **Build → Authentication → Get started**, and enable **Email/Password**.
-3. Open **Build → Firestore Database → Create database**. Choose **production mode** and a region near you.
-4. In the **Rules** tab of Firestore, paste the contents of `firestore.rules` and click **Publish**. If you published an older version that only covered `tasks`, publish again: calendar settings need the updated rules.
+2. Open **Build → Firestore Database → Create database**. Choose **production mode** and a region near you.
+3. Rules come in step 4, once the app has made your sync key.
+
+There's no sign-in (Firebase Authentication isn't used). Instead, your data is stored under a private **sync key**, and the database's rules allow only that key: anyone without it can't read or write anything. Treat the key like a password.
 
 ### 2. Connect the app to it
 ```sh
@@ -35,22 +36,23 @@ flutterfire configure --platforms=android,macos
 ```
 This replaces the placeholder `lib/firebase_options.dart` with your project's settings and adds `android/app/google-services.json`.
 
-### 3. macOS signing (required for sign-in to work)
-Firebase Auth stores your login in the macOS keychain, which requires a signed app:
+### 3. macOS signing
 1. `open macos/Runner.xcworkspace`
-2. Select **Runner → Signing & Capabilities**, then pick your Apple ID under **Team**. A free personal team works, but its signing lasts 7 days; see "Installing for everyday use" below.
+2. Select **Runner → Signing & Capabilities** and choose **Sign to Run Locally**.
 
-The keychain and network entitlements are already set in `macos/Runner/*.entitlements`.
+No Apple developer account is needed, and the app doesn't expire. (It needs no keychain access, which is what used to require a team and a 7-day profile.) The network permissions are set in `macos/Runner/*.entitlements`.
 
 ### 4. Run it
 ```sh
 flutter run -d macos            # Mac
 flutter run -d <android-device> # phone connected over USB with USB debugging on
 ```
-Create an account on one device, then sign in with the same email on the other.
+On the first device, choose **First device? Create a new key**, then **Copy rules** and paste them in the Firebase console → Firestore Database → **Rules** → **Publish**. Then press **Connect**. On your other devices, enter the same key: it's under **⋮ → Sync key…**. The key is kept in a file in the app's own folder, so each device asks only once.
+
+**Used the email sign-in version before?** Your key is your old Firebase user ID: Firebase console → **Authentication → Users → User UID**. Enter it on each device and publish the rules with it (the app's **Copy rules** fills it in). Your existing tasks and settings are already stored under it, so nothing moves. You can then turn off Email/Password sign-in in Firebase.
 
 ### Installing for everyday use
-- **Mac:** `scripts/release-mac.sh` builds the release, installs it in `/Applications` and opens it. With a free Apple ID the app's signing expires after 7 days and macOS then says "taskflow can't be opened"; run the script again to renew it (it lets Xcode fetch a fresh profile, which `flutter build` can't). By hand: build once in Xcode, then `flutter build macos --release` and copy `build/macos/Build/Products/Release/taskflow.app` to `/Applications`.
+- **Mac:** `scripts/release-mac.sh` builds the release, installs it in `/Applications` and opens it. (By hand: `flutter build macos --release`, then copy `build/macos/Build/Products/Release/taskflow.app` to `/Applications`.)
 - **Android:** `flutter build apk --release`, then install `build/app/outputs/flutter-apk/app-release.apk` on the phone. Or run `flutter install` with the phone connected.
 
 ## On Android
@@ -65,7 +67,7 @@ Create an account on one device, then sign in with the same email on the other.
 **Home screen widget:** long-press your home screen, choose Widgets, then **Taskflow**.
 - **What it shows:** your next 7 days, i.e. work sessions, deadlines and events from subscribed calendars, in their colors. Today also lists overdue tasks and hides what has already ended. Tap it to open the app.
 - **When it updates:** whenever the app changes anything, and about every 30 minutes in the background (Android doesn't allow more often than every 15). Changes made on the Mac show up without opening the phone app.
-- **Before the first update:** sign in on the phone once. If the widget says "Open Taskflow to load your agenda", open the app once.
+- **Before the first update:** enter your sync key on the phone once. If the widget says "Open Taskflow to load your agenda", open the app once.
 - **If it stops updating:** some phones (Samsung, Xiaomi and others) pause background work for apps you rarely open. Set battery usage for Taskflow to Unrestricted.
 
 ## Due dates vs. scheduled time
@@ -185,20 +187,21 @@ Known limits:
 - Google can take a few minutes to publish edits to its iCal feeds.
 
 ## Data model
-Work sessions are documents at `users/{uid}/sessions/{id}`: `taskId`, `start`, `end`, plus copies of the task's `title` and `project`. These copies let the calendar draw sessions of completed tasks, and they're updated when the task is renamed. Deleting a task deletes its sessions.
+Work sessions are documents at `users/{key}/sessions/{id}`: `taskId`, `start`, `end`, plus copies of the task's `title` and `project`. These copies let the calendar draw sessions of completed tasks, and they're updated when the task is renamed. Deleting a task deletes its sessions.
 
-Projects, with their calendar colors and visibility, are stored in `users/{uid}/settings/projects`. Projects that only existed as names on tasks (from older versions) are saved there the first time the app starts.
+Projects, with their calendar colors and visibility, are stored in `users/{key}/settings/projects`. Projects that only existed as names on tasks (from older versions) are saved there the first time the app starts.
 
-Calendar subscriptions are stored in `users/{uid}/settings/calendars`, as a `feeds` list of `{id, name, url, color, enabled}`.
+Calendar subscriptions are stored in `users/{key}/settings/calendars`, as a `feeds` list of `{id, name, url, color, enabled}`.
 
-Each task is a document at `users/{uid}/tasks/{taskId}` with these fields: `title`, `notes`, `project`, `due` (timestamp), `hasTime`, `done`, `completedAt` (present only while done), `createdAt`, `updatedAt`.
+Each task is a document at `users/{key}/tasks/{taskId}` with these fields: `title`, `notes`, `project`, `due` (timestamp), `hasTime`, `done`, `completedAt` (present only while done), `createdAt`, `updatedAt`.
 
 Both queries (`done == false`, and `orderBy completedAt`) use Firestore's automatic single-field indexes, so there are no indexes to create. A few hundred tasks stay far inside the free tier's 50k reads per day.
 
 ## Code layout
 ```
 lib/
-  main.dart                  Firebase init + sign-in gate
+  main.dart                  Firebase init + sync key setup
+  data/sync_key.dart         The sync key: saved per device, rules to publish
   models/task.dart           Task model and Firestore (de)serialization
   data/task_repository.dart  Firestore queries and writes
   calendar/ics.dart          iCal parser (unit-tested)
@@ -224,7 +227,7 @@ lib/
   notifications/reminders.dart  Which reminders to schedule (unit-tested)
   notifications/notifier.dart   Schedules them with the system; Mark done
 android/app/src/main/kotlin/…/AgendaWidget*.kt  The native widget that draws those rows
-  screens/                   Sign-in and home (nav rail on Mac, bottom bar on phone)
+  screens/                   Sync key setup and home (nav rail on Mac, bottom bar on phone)
   widgets/                   Task row, the add/edit sheet, and the event editor
   calendar/event_draft.dart  Repeat rules and splitting a series (unit-tested)
 test/

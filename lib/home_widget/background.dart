@@ -1,12 +1,12 @@
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../calendar/calendar_controller.dart';
+import '../data/sync_key.dart';
 import '../firebase_options.dart';
 import '../logic/task_views.dart';
 import '../models/project_calendar.dart';
@@ -55,17 +55,11 @@ Future<void> refreshWidgetInBackground() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
   }
-  final auth = FirebaseAuth.instance;
-  final user =
-      auth.currentUser ??
-      await auth.authStateChanges().first.timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => null,
-      );
-  if (user == null) return;
+  final key = await SyncKey.load();
+  if (key == null) return; // not set up yet
 
   final db = FirebaseFirestore.instance;
-  final userDoc = db.collection('users').doc(user.uid);
+  final userDoc = db.collection('users').doc(key);
   final now = DateTime.now();
   final today = dateOnly(now);
 
@@ -97,7 +91,7 @@ Future<void> refreshWidgetInBackground() async {
               ProjectCalendar.defaults(name.trim()))
           .color;
 
-  final calendars = CalendarController(user.uid);
+  final calendars = CalendarController(key);
   await calendars.loadOnce();
   final events = calendars.eventsBetween(
     today,

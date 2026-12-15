@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -27,6 +26,7 @@ import '../widgets/task_editor.dart';
 import '../widgets/task_tile.dart';
 import 'calendar_page.dart';
 import 'calendars_screen.dart';
+import 'sync_key_screen.dart';
 import 'notifications_screen.dart';
 
 enum _View {
@@ -50,7 +50,7 @@ enum _View {
 const _wideLayout = 700.0;
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.uid})
+  const HomeScreen({super.key, required this.uid, this.onSwitchKey})
     : store = null,
       calendar = null,
       now = null;
@@ -61,9 +61,14 @@ class HomeScreen extends StatefulWidget {
     required PlannerStore this.store,
     required CalendarController this.calendar,
     this.now,
-  }) : uid = '';
+  }) : uid = '',
+       onSwitchKey = null;
 
+  /// The sync key the data is stored under (`users/{uid}`).
   final String uid;
+
+  /// Forgets this device's sync key and goes back to setup.
+  final VoidCallback? onSwitchKey;
   final PlannerStore? store;
   final CalendarController? calendar;
   final DateTime? now;
@@ -358,7 +363,17 @@ class _HomeScreenState extends State<HomeScreen> {
     onSelected: (v) => switch (v) {
       'calendars' => _openCalendars(),
       'notifications' => _openNotifications(),
-      _ => FirebaseAuth.instance.signOut(),
+      _ => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SyncKeyScreen(
+            syncKey: widget.uid,
+            onSwitch: () {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              widget.onSwitchKey?.call();
+            },
+          ),
+        ),
+      ),
     },
     itemBuilder: (_) => [
       const PopupMenuItem(value: 'calendars', child: Text('Calendars…')),
@@ -368,12 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Text('Notifications…'),
         ),
       if (!_isDemo)
-        PopupMenuItem(
-          value: 'signout',
-          child: Text(
-            'Sign out ${FirebaseAuth.instance.currentUser?.email ?? ''}',
-          ),
-        ),
+        const PopupMenuItem(value: 'synckey', child: Text('Sync key…')),
     ],
   );
 
