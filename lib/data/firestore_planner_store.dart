@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../logic/task_views.dart';
 import '../models/project_calendar.dart';
 import '../models/task.dart';
@@ -73,8 +75,10 @@ class FirestorePlannerStore extends PlannerStore {
       )
       ..add(
         _projects.watch().listen((v) {
-          _saved = v;
-          _projectsLoaded = true;
+          _saved = v.projects;
+          // Not until the list is known: an empty cache right after
+          // installing isn't "no projects".
+          if (v.confirmed) _projectsLoaded = true;
           _backfillProjects();
           notifyListeners();
         }, onError: onError),
@@ -160,6 +164,20 @@ class FirestorePlannerStore extends PlannerStore {
   @override
   Future<void> saveProjects(List<ProjectCalendar> projects) =>
       _projects.save(projects);
+
+  @override
+  Future<void> updateProjects(
+    List<ProjectCalendar> Function(List<ProjectCalendar> current) change,
+  ) async {
+    try {
+      await _projects.update(change);
+    } on FirebaseException catch (e) {
+      // Offline (transactions need the server): change the local copy,
+      // which syncs later, but only if it's a known list.
+      if (e.code != 'unavailable' || !_projectsLoaded) rethrow;
+      await _projects.save(change(_saved));
+    }
+  }
 
   @override
   void dispose() {

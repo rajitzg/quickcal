@@ -58,6 +58,14 @@ abstract class PlannerStore extends ChangeNotifier {
 
   Future<void> saveProjects(List<ProjectCalendar> projects);
 
+  /// Changes the saved projects: [change] gets the current list and returns
+  /// the new one. Stores that sync apply it to the server's copy, so a
+  /// device with an out-of-date (or not yet loaded) list can't overwrite
+  /// projects it doesn't know about.
+  Future<void> updateProjects(
+    List<ProjectCalendar> Function(List<ProjectCalendar> current) change,
+  ) => saveProjects(change(savedProjects));
+
   // ---- Derived helpers -------------------------------------------------
 
   Task? taskById(String id) =>
@@ -97,16 +105,21 @@ abstract class PlannerStore extends ChangeNotifier {
   /// settings, so it stays around after its tasks are done or deleted.
   Future<void> rememberProjects(Iterable<String> names) async {
     if (!projectsLoaded) return;
-    final known = {for (final p in savedProjects) p.name};
-    final missing = <String>{
-      for (final n in names)
-        if (n.trim().isNotEmpty && !known.contains(n.trim())) n.trim(),
-    };
-    if (missing.isEmpty) return;
-    await saveProjects([
-      ...savedProjects,
-      for (final n in missing) ProjectCalendar.defaults(n),
-    ]);
+    List<String> missingFrom(List<ProjectCalendar> projects) {
+      final known = {for (final p in projects) p.name};
+      return {
+        for (final n in names)
+          if (n.trim().isNotEmpty && !known.contains(n.trim())) n.trim(),
+      }.toList();
+    }
+
+    if (missingFrom(savedProjects).isEmpty) return;
+    await updateProjects(
+      (current) => [
+        ...current,
+        for (final n in missingFrom(current)) ProjectCalendar.defaults(n),
+      ],
+    );
   }
 
   /// Deletes a project. Its tasks (and their sessions) move to the Inbox.
@@ -114,29 +127,38 @@ abstract class PlannerStore extends ChangeNotifier {
     for (final t in [...openTasks, ...completedTasks]) {
       if (t.project.trim() == name) await saveTask(t.copyWith(project: ''));
     }
-    await saveProjects([
-      for (final p in savedProjects)
-        if (p.name != name) p,
-    ]);
+    await updateProjects(
+      (current) => [
+        for (final p in current)
+          if (p.name != name) p,
+      ],
+    );
   }
 
   /// Creates or updates one project's settings.
-  Future<void> saveProject(ProjectCalendar p) => saveProjects([
-    for (final o in savedProjects)
-      if (o.name != p.name) o,
-    p,
-  ]);
+  Future<void> saveProject(ProjectCalendar p) => updateProjects(
+    (current) => [
+      for (final o in current)
+        if (o.name != p.name) o,
+      p,
+    ],
+  );
 
   /// Renames a project everywhere: settings, tasks and sessions.
   Future<void> renameProject(String from, String to) async {
     to = to.trim();
     if (from == to) return;
-    final settings = project(from).copyWith(name: to);
-    await saveProjects([
-      for (final o in savedProjects)
-        if (o.name != from && o.name != to) o,
-      settings,
-    ]);
+    await updateProjects((current) {
+      final settings =
+          (current.where((p) => p.name == from).firstOrNull ??
+                  ProjectCalendar.defaults(from))
+              .copyWith(name: to);
+      return [
+        for (final o in current)
+          if (o.name != from && o.name != to) o,
+        settings,
+      ];
+    });
     for (final t in [...openTasks, ...completedTasks]) {
       if (t.project.trim() == from) await saveTask(t.copyWith(project: to));
     }
