@@ -35,12 +35,12 @@ flutterfire configure --platforms=android,macos
 ```
 This replaces the placeholder `lib/firebase_options.dart` with your project's settings and adds `android/app/google-services.json`.
 
-### 3. macOS signing (required for sign-in to work)
-Firebase Auth stores your login in the macOS keychain, which requires a signed app:
+### 3. macOS signing
+The Mac app doesn't need an Apple developer account. Sign it to run on your own Mac:
 1. `open macos/Runner.xcworkspace`
-2. Select **Runner → Signing & Capabilities**, then pick your Apple ID under **Team**. A free personal team works.
+2. Select **Runner → Signing & Capabilities** and choose **Sign to Run Locally** (or pick your Apple ID under **Team**; both work).
 
-The keychain and network entitlements are already set in `macos/Runner/*.entitlements`.
+The app has no keychain entitlement, so a free account's 7-day provisioning profile isn't needed and the app keeps opening. Firebase should still keep you signed in, using your regular login keychain; if the Mac app ever asks you to sign in every time it opens, that's the thing to look at. The network entitlements (including the local server the Google sign-in uses) are set in `macos/Runner/*.entitlements`.
 
 ### 4. Run it
 ```sh
