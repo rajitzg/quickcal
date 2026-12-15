@@ -38,7 +38,7 @@ This replaces the placeholder `lib/firebase_options.dart` with your project's se
 ### 3. macOS signing (required for sign-in to work)
 Firebase Auth stores your login in the macOS keychain, which requires a signed app:
 1. `open macos/Runner.xcworkspace`
-2. Select **Runner → Signing & Capabilities**, then pick your Apple ID under **Team**. A free personal team works.
+2. Select **Runner → Signing & Capabilities**, then pick your Apple ID under **Team**. A free personal team works, but its signing lasts 7 days; see "Installing for everyday use" below.
 
 The keychain and network entitlements are already set in `macos/Runner/*.entitlements`.
 
@@ -50,7 +50,7 @@ flutter run -d <android-device> # phone connected over USB with USB debugging on
 Create an account on one device, then sign in with the same email on the other.
 
 ### Installing for everyday use
-- **Mac:** `flutter build macos --release`, then copy `build/macos/Build/Products/Release/taskflow.app` to `/Applications`.
+- **Mac:** `scripts/release-mac.sh` builds the release, installs it in `/Applications` and opens it. With a free Apple ID the app's signing expires after 7 days and macOS then says "taskflow can't be opened"; run the script again to renew it (it lets Xcode fetch a fresh profile, which `flutter build` can't). By hand: build once in Xcode, then `flutter build macos --release` and copy `build/macos/Build/Products/Release/taskflow.app` to `/Applications`.
 - **Android:** `flutter build apk --release`, then install `build/app/outputs/flutter-apk/app-release.apk` on the phone. Or run `flutter install` with the phone connected.
 
 ## On Android
