@@ -31,6 +31,7 @@ class CalendarPage extends StatefulWidget {
     required this.feeds,
     required this.editTask,
     required this.onManageFeeds,
+    this.onImport,
     this.menu,
     this.now,
   });
@@ -39,6 +40,9 @@ class CalendarPage extends StatefulWidget {
   final CalendarController? feeds;
   final EditTask editTask;
   final VoidCallback onManageFeeds;
+
+  /// Opens "Tasks from images".
+  final VoidCallback? onImport;
 
   /// Shown at the right end of the toolbar (account menu etc.).
   final Widget? menu;
@@ -614,6 +618,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         store: store,
                         unschedule: _unschedule,
                         feeds: widget.feeds,
+                        onImport: widget.onImport,
                         onEditTask: (t) => widget.editTask(t),
                         onNewTask: (project) => widget.editTask(
                           Task(

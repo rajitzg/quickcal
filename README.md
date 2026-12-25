@@ -129,6 +129,18 @@ On the Mac (any window at least 700px wide), the app opens on the **Calendar** v
 ### Try it without Firebase
 `flutter run -d macos -t lib/demo_main.dart` runs the full app on sample data in memory, with no sign-in. Changes reset when it restarts.
 
+## Tasks from images
+Turn screenshots (an assignment list, a syllabus, an email) into tasks: **⋮ → Tasks from images…**, or the picture button above the task list.
+1. Pick a project and add one or more images, then **Find tasks**.
+2. Check what it found. Each task shows the name, due date, notes, and what the image says about the due date, so mistakes are easy to spot. Edit anything, and untick what you don't want. Tasks whose name is already in the project start unticked.
+3. **Add tasks**. Nothing is saved before this.
+
+**Setup (once, on the Mac):** install [Ollama](https://ollama.com/download) and open it. The first time, the app offers to download the model (`qwen3-vl:4b-instruct`, about 3 GB). Images are read by that model on your own computer and aren't sent to any outside service.
+
+**On the phone:** it uses the model on your computer, over the same Wi-Fi. In Ollama's settings turn on **Expose Ollama to the network**, then enter the computer's address (like `192.168.1.5`) with the settings button at the top of the import screen. Ollama has no password, so only do this on a network you trust.
+
+**Tips:** several normal screenshots work better than one very long one. A smaller, faster model is `qwen3-vl:2b-instruct` (settings button). Dates without a year get the nearest likely one, and numeric dates are read as month/day.
+
 ## Notifications
 **⋮ → Notifications…** turns on reminders for that device. Each device is set separately, so the phone can remind you while the Mac stays quiet.
 - **What:** calendar events (not all-day ones), work sessions, and due tasks. Timed tasks are reminded before their due time; tasks due on a day are reminded at 9 AM that day. Hidden project calendars and calendars that are turned off get no reminders.
@@ -217,6 +229,8 @@ lib/
   widgets/task_panel.dart    Planner sidebar: draggable tasks + calendar list
   screens/calendar_page.dart The planner screen
   demo_main.dart             Sample-data entry point
+  import/image_reader.dart   Reads tasks from images with a local model (Ollama)
+  import/due_text.dart       Turns "Jan 16 at 11:59pm" into a date (unit-tested)
   google/google_setup.dart   OAuth client IDs (fill in once)
   google/google_connection.dart  Google sign-in per device (Android: Google's sign-in; Mac: browser)
   google/google_calendars.dart   Google calendars: loading, create/move/delete (tested with a fake)

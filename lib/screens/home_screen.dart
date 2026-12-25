@@ -26,6 +26,7 @@ import '../widgets/task_editor.dart';
 import '../widgets/task_tile.dart';
 import 'calendar_page.dart';
 import 'calendars_screen.dart';
+import 'import_screen.dart';
 import 'sync_key_screen.dart';
 import 'notifications_screen.dart';
 
@@ -324,6 +325,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openImport() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => ImportScreen(store: _store)));
+
   void _openCalendars() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => CalendarsScreen(controller: _calendar),
@@ -361,6 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _menu() => PopupMenuButton<String>(
     onSelected: (v) => switch (v) {
+      'import' => _openImport(),
       'calendars' => _openCalendars(),
       'notifications' => _openNotifications(),
       _ => Navigator.of(context).push(
@@ -376,6 +382,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     },
     itemBuilder: (_) => [
+      const PopupMenuItem(value: 'import', child: Text('Tasks from images…')),
       const PopupMenuItem(value: 'calendars', child: Text('Calendars…')),
       if (Notifier.supported && !_isDemo)
         const PopupMenuItem(
@@ -416,6 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
               feeds: _calendar,
               editTask: _edit,
               onManageFeeds: _openCalendars,
+              onImport: _openImport,
               menu: _menu(),
               now: widget.now,
             ),

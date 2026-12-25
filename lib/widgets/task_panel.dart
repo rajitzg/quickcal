@@ -25,6 +25,7 @@ class TaskPanel extends StatefulWidget {
     required this.onNewTask,
     required this.onToggleTask,
     required this.onManageFeeds,
+    this.onImport,
     this.unschedule,
   });
 
@@ -34,6 +35,9 @@ class TaskPanel extends StatefulWidget {
   final void Function(String project) onNewTask;
   final void Function(Task task, bool done) onToggleTask;
   final VoidCallback onManageFeeds;
+
+  /// Opens "Tasks from images".
+  final VoidCallback? onImport;
 
   /// Set while a calendar block is dragged out of the calendar: its title
   /// and whether it's over this panel (dropping removes the session).
@@ -87,6 +91,12 @@ class _TaskPanelState extends State<TaskPanel> {
                   onPressed: () =>
                       setState(() => _unscheduledOnly = !_unscheduledOnly),
                 ),
+                if (widget.onImport != null)
+                  IconButton(
+                    tooltip: 'Tasks from images',
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    onPressed: widget.onImport,
+                  ),
                 IconButton(
                   tooltip: 'New project',
                   icon: const Icon(Icons.create_new_folder_outlined),

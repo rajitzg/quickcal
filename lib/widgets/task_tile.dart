@@ -28,6 +28,12 @@ String formatWhen(DateTime due, DateTime now, {bool withTime = true}) {
   return withTime ? '$day ${DateFormat.jm().format(due)}' : day;
 }
 
+/// "Thu, Jan 14, 2027 11:59 PM".
+String formatFullDue(DateTime due, {required bool withTime}) {
+  final f = DateFormat.yMMMEd();
+  return (withTime ? f.add_jm() : f).format(due);
+}
+
 class TaskTile extends StatelessWidget {
   const TaskTile({
     super.key,
