@@ -139,7 +139,7 @@ Turn screenshots (an assignment list, a syllabus, an email) into tasks: **⋮ �
 
 **On the phone:** it uses the model on your computer, over the same Wi-Fi. In Ollama's settings turn on **Expose Ollama to the network**, then enter the computer's address (like `192.168.1.5`) with the settings button at the top of the import screen. Ollama has no password, so only do this on a network you trust.
 
-**Tips:** several normal screenshots work better than one very long one. A smaller, faster model is `qwen3-vl:2b-instruct` (settings button). Dates without a year get the nearest likely one, and numeric dates are read as month/day.
+**Tips:** several normal screenshots work better than one very long one. A smaller, faster model is `qwen3-vl:2b-instruct` (settings button), but in testing it misread a syllabus table that the default model got right. Dates without a year get the nearest likely one, and numeric dates are read as month/day.
 
 ## Notifications
 **⋮ → Notifications…** turns on reminders for that device. Each device is set separately, so the phone can remind you while the Mac stays quiet.

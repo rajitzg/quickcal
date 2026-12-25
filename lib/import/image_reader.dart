@@ -181,6 +181,8 @@ class OllamaReader implements ImageReader {
 
   @override
   Future<List<FoundTask>> read(Uint8List image) async {
+    // Outside the try: a problem here isn't the connection's.
+    final encoded = base64Encode(await shrinkImage(image));
     final http.Response r;
     try {
       r = await _client
@@ -199,7 +201,7 @@ class OllamaReader implements ImageReader {
                 {
                   'role': 'user',
                   'content': prompt,
-                  'images': [base64Encode(await shrinkImage(image))],
+                  'images': [encoded],
                 },
               ],
             }),
@@ -209,8 +211,6 @@ class OllamaReader implements ImageReader {
       throw const ImageReadException(
         'The model took more than 10 minutes. Try a smaller model or image.',
       );
-    } on ImageReadException {
-      rethrow;
     } catch (_) {
       throw const ImageReadException('Lost the connection to Ollama.');
     }
@@ -275,21 +275,26 @@ Future<Uint8List> shrinkImage(
   Uint8List image, {
   int maxPixels = 2400000,
 }) async {
-  final ui.ImmutableBuffer buffer;
-  final ui.ImageDescriptor size;
+  var scale = 1.0;
+  final ui.Codec codec;
   try {
-    buffer = await ui.ImmutableBuffer.fromUint8List(image);
-    size = await ui.ImageDescriptor.encoded(buffer);
+    codec = await ui.instantiateImageCodecWithSize(
+      await ui.ImmutableBuffer.fromUint8List(image),
+      getTargetSize: (width, height) {
+        scale = min(1.0, sqrt(maxPixels / (width * height)));
+        return ui.TargetImageSize(
+          width: (width * scale).round(),
+          height: (height * scale).round(),
+        );
+      },
+    );
   } catch (_) {
     throw const ImageReadException('This file isn\'t an image I can open.');
   }
-  final pixels = size.width * size.height;
-  if (pixels <= maxPixels && _isPngOrJpeg(image)) return image;
-  final scale = min(1.0, sqrt(maxPixels / pixels));
-  final codec = await size.instantiateCodec(
-    targetWidth: (size.width * scale).round(),
-    targetHeight: (size.height * scale).round(),
-  );
+  if (scale == 1 && _isPngOrJpeg(image)) {
+    codec.dispose();
+    return image;
+  }
   final frame = await codec.getNextFrame();
   final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
   frame.image.dispose();
